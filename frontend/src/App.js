@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from "react";
 import "./App.css";
 
-function App() {
-  const API_URL = "http://localhost:8000";
+const API_URL = "http://localhost:8000";
 
+function App() {
   const [tickets, setTickets] = useState([]);
+  const [filteredTickets, setFilteredTickets] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [form, setForm] = useState({
     title: "",
@@ -18,12 +23,16 @@ function App() {
   // ================= FETCH TICKETS =================
   const fetchTickets = async () => {
     try {
-      const res = await fetch(`${API_URL}/api/tickets/`);
-      const data = await res.json();
+      setLoading(true);
+      const response = await fetch(`${API_URL}/api/tickets/`);
+      const data = await response.json();
       setTickets(data);
+      setFilteredTickets(data);
       setError("");
     } catch {
-      setError("Cannot connect to backend.");
+      setError("Unable to connect to backend.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -31,12 +40,30 @@ function App() {
     fetchTickets();
   }, []);
 
-  // ================= HANDLE INPUT =================
+  // ================= SEARCH + FILTER =================
+  useEffect(() => {
+    let updated = tickets;
+
+    if (statusFilter !== "all") {
+      updated = updated.filter((t) => t.status === statusFilter);
+    }
+
+    if (searchTerm) {
+      updated = updated.filter(
+        (t) =>
+          t.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          t.description.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    setFilteredTickets(updated);
+  }, [searchTerm, statusFilter, tickets]);
+
+  // ================= FORM HANDLING =================
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  // ================= CREATE TICKET =================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -48,7 +75,6 @@ function App() {
       });
 
       fetchTickets();
-
       setForm({
         title: "",
         description: "",
@@ -56,14 +82,11 @@ function App() {
         priority: "medium",
         status: "open",
       });
-
-      setError("");
     } catch {
-      setError("Cannot connect to backend.");
+      setError("Ticket creation failed.");
     }
   };
 
-  // ================= UPDATE STATUS =================
   const updateStatus = async (id, newStatus) => {
     await fetch(`${API_URL}/api/tickets/${id}/`, {
       method: "PATCH",
@@ -73,20 +96,19 @@ function App() {
     fetchTickets();
   };
 
-  // ================= DELETE TICKET =================
   const deleteTicket = async (id) => {
     if (!window.confirm("Delete this ticket?")) return;
-
-    await fetch(`${API_URL}/api/tickets/${id}/`, {
-      method: "DELETE",
-    });
+    await fetch(`${API_URL}/api/tickets/${id}/`, { method: "DELETE" });
     fetchTickets();
   };
 
+  // ================= STATISTICS =================
+  const openCount = tickets.filter((t) => t.status === "open").length;
+  const progressCount = tickets.filter((t) => t.status === "in_progress").length;
+  const closedCount = tickets.filter((t) => t.status === "closed").length;
+
   return (
     <div className="app">
-
-      {/* NAVBAR */}
       <div className="navbar">
         <h1>Support Ticket Dashboard</h1>
       </div>
@@ -95,10 +117,45 @@ function App() {
 
         {error && <div className="error">{error}</div>}
 
-        {/* CREATE FORM */}
+        {/* ================= STAT CARDS ================= */}
+        <div className="stats">
+          <div className="stat-card violet">
+            <h3>Open</h3>
+            <p>{openCount}</p>
+          </div>
+          <div className="stat-card blue">
+            <h3>In Progress</h3>
+            <p>{progressCount}</p>
+          </div>
+          <div className="stat-card green">
+            <h3>Closed</h3>
+            <p>{closedCount}</p>
+          </div>
+        </div>
+
+        {/* ================= SEARCH + FILTER ================= */}
+        <div className="card filter-bar">
+          <input
+            type="text"
+            placeholder="Search tickets..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">All Status</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+
+        {/* ================= CREATE FORM ================= */}
         <div className="card">
           <h2>Create Ticket</h2>
-
           <form onSubmit={handleSubmit} className="form">
             <input
               name="title"
@@ -142,15 +199,17 @@ function App() {
           </form>
         </div>
 
-        {/* TICKETS */}
+        {/* ================= TICKETS ================= */}
         <div className="card">
           <h2>All Tickets</h2>
 
-          {tickets.length === 0 ? (
-            <p>No tickets available.</p>
+          {loading ? (
+            <p>Loading tickets...</p>
+          ) : filteredTickets.length === 0 ? (
+            <p>No tickets found.</p>
           ) : (
-            tickets.map((ticket) => (
-              <div key={ticket.id} className="ticket">
+            filteredTickets.map((ticket) => (
+              <div key={ticket.id} className="ticket fade-in">
                 <div className="ticket-header">
                   <h3>{ticket.title}</h3>
                   <span className={`badge ${ticket.status}`}>
