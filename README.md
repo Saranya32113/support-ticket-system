@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Support Ticket System
 
 A full-stack Support Ticket Management System built using React and a Python-based backend (FastAPI / Django REST Framework).  
@@ -66,3 +67,7 @@ When enabled, the LLM:
 This reduces manual classification effort and demonstrates AI-powered automation.
 
 
+=======
+# support-ticket-system
+Machine Learning project for detecting plant diseases using CNN and Flask deployment.
+>>>>>>> origin/main
